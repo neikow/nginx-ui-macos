@@ -44,15 +44,9 @@ jobs:
 
       - name: Build binary (macOS arm64)
         run: |
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 \
+          GOOS=darwin GOARCH=arm64 \
             go build -ldflags "-s -w -X main.Version=${{ github.sha }}" \
             -o dist/nginx-ui-arm64 ./cmd/nginx-ui
-
-      - name: Build binary (macOS amd64)
-        run: |
-          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 \
-            go build -ldflags "-s -w -X main.Version=${{ github.sha }}" \
-            -o dist/nginx-ui-amd64 ./cmd/nginx-ui
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4

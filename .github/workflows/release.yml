@@ -38,34 +38,23 @@ jobs:
 
       # ── Build Go binaries ───────────────────────────────────
       - name: Build macOS arm64
-        env:
-          CGO_ENABLED: "0"
         run: |
           GOOS=darwin GOARCH=arm64 go build \
             -ldflags "-s -w -X main.Version=${{ github.ref_name }}" \
             -o dist/nginx-ui-macos-arm64 ./cmd/nginx-ui
 
-      - name: Build macOS amd64
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          GOOS=darwin GOARCH=amd64 go build \
-            -ldflags "-s -w -X main.Version=${{ github.ref_name }}" \
-            -o dist/nginx-ui-macos-amd64 ./cmd/nginx-ui
-
-      # ── Package as .app bundles ─────────────────────────────
-      - name: Create .app bundles
+      # ── Package as .app bundle ──────────────────────────────
+      - name: Create .app bundle
         run: |
           set -e
           VERSION="${{ github.ref_name }}"
-          for ARCH in arm64 amd64; do
-            APP="dist/NginxUI-${ARCH}.app"
-            BIN="$APP/Contents/MacOS"
-            RES="$APP/Contents/Resources"
-            mkdir -p "$BIN" "$RES/ui"
-            cp "dist/nginx-ui-macos-${ARCH}" "$BIN/NginxUI"
-            cp -r frontend/dist/ "$RES/ui/"
-            cat > "$APP/Contents/Info.plist" <<PLIST
+          APP="dist/NginxUI.app"
+          BIN="$APP/Contents/MacOS"
+          RES="$APP/Contents/Resources"
+          mkdir -p "$BIN" "$RES/ui"
+          cp dist/nginx-ui-macos-arm64 "$BIN/NginxUI"
+          cp -r frontend/dist/ "$RES/ui/"
+          cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -80,15 +69,11 @@ jobs:
           </dict>
           </plist>
           PLIST
-            # Create zip
-            (cd dist && zip -r "NginxUI-${VERSION}-${ARCH}.zip" "NginxUI-${ARCH}.app")
-          done
+          (cd dist && zip -r "NginxUI-${VERSION}-arm64.zip" "NginxUI.app")
 
       # ── Publish GitHub release ──────────────────────────────
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/NginxUI-${{ github.ref_name }}-arm64.zip
-            dist/NginxUI-${{ github.ref_name }}-amd64.zip
+          files: dist/NginxUI-${{ github.ref_name }}-arm64.zip
           generate_release_notes: true
