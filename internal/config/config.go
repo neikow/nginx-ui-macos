@@ -11,17 +11,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config represents the top-level application configuration.
-type Config struct {
-	mu sync.RWMutex `yaml:"-" json:"-"`
-
+// Values holds the plain-data fields of the configuration.
+// It is safe to copy by value.
+type Values struct {
 	// Port is the port the web UI listens on (default 81).
 	Port int `yaml:"port"`
 
 	// NginxBin is the path to the nginx binary.
 	NginxBin string `yaml:"nginx_bin"`
 
-	// NginxConfig is the directory nginx-ui-macos manages.
+	// NginxConfigDir is the directory nginx-ui-macos manages.
 	NginxConfigDir string `yaml:"nginx_config_dir"`
 
 	// DataDir is where the bbolt database and certs are stored.
@@ -38,14 +37,21 @@ type Config struct {
 	AllowedOrg string `yaml:"allowed_org"`
 }
 
+// Config wraps Values with a mutex for concurrent access.
+type Config struct {
+	mu   sync.RWMutex
+	data Values
+}
+
 // DefaultConfig returns a Config populated with sensible defaults.
 func DefaultConfig(dataDir string) *Config {
 	return &Config{
-		Port:           81,
-		NginxBin:       "/opt/homebrew/bin/nginx",
-		NginxConfigDir: filepath.Join(dataDir, "nginx"),
-		DataDir:        dataDir,
-		JWTSecret:      "",
+		data: Values{
+			Port:           81,
+			NginxBin:       "/opt/homebrew/bin/nginx",
+			NginxConfigDir: filepath.Join(dataDir, "nginx"),
+			DataDir:        dataDir,
+		},
 	}
 }
 
@@ -54,7 +60,7 @@ func DefaultConfig(dataDir string) *Config {
 func Load(path string, dataDir string) (*Config, error) {
 	cfg := DefaultConfig(dataDir)
 
-	data, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return cfg, nil
@@ -62,7 +68,7 @@ func Load(path string, dataDir string) (*Config, error) {
 		return nil, fmt.Errorf("read config: %w", err)
 	}
 
-	if err := yaml.Unmarshal(data, cfg); err != nil {
+	if err := yaml.Unmarshal(raw, &cfg.data); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
 	}
 	return cfg, nil
@@ -70,10 +76,8 @@ func Load(path string, dataDir string) (*Config, error) {
 
 // Save writes the current configuration to path as YAML.
 func (c *Config) Save(path string) error {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	data, err := yaml.Marshal(c)
+	v := c.Get() // safe copy of Values (no mutex inside)
+	data, err := yaml.Marshal(&v)
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
 	}
@@ -83,17 +87,16 @@ func (c *Config) Save(path string) error {
 	return os.WriteFile(path, data, 0600)
 }
 
-// Get returns a copy of the current configuration (thread-safe).
-func (c *Config) Get() Config {
+// Get returns a copy of the current Values (thread-safe, no mutex in return type).
+func (c *Config) Get() Values {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	cp := *c
-	return cp
+	return c.data
 }
 
-// Update applies fn to the config under the write lock.
-func (c *Config) Update(fn func(*Config)) {
+// Update applies fn to the config Values under the write lock.
+func (c *Config) Update(fn func(*Values)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	fn(c)
+	fn(&c.data)
 }

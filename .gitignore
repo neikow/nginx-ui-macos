@@ -1,0 +1,36 @@
+# Binaries
+nginx-ui
+nginx-ui-macos
+*.app
+
+# Go build/test artifacts
+/vendor/
+*.test
+*.out
+coverage.html
+
+# Frontend build output
+frontend/dist/
+frontend/node_modules/
+
+# macOS
+.DS_Store
+*.swp
+
+# Editor
+.vscode/
+.idea/
+
+# Runtime / generated
+*.db
+*.yaml
+!scripts/*.yaml
+letsencrypt/
+letsencrypt-work/
+letsencrypt-logs/
+
+# Secrets (never commit)
+.env
+*.pem
+*.key
+ovh-*.ini

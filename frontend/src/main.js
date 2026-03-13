@@ -10,6 +10,7 @@ import HostsView from './views/HostsView.vue'
 import CertsView from './views/CertsView.vue'
 import AclView from './views/AclView.vue'
 import UsersView from './views/UsersView.vue'
+import SettingsView from './views/SettingsView.vue'
 import LoginView from './views/LoginView.vue'
 import { useAuthStore } from './stores/auth'
 
@@ -25,6 +26,7 @@ const router = createRouter({
     { path: '/certs', component: CertsView },
     { path: '/acl', component: AclView },
     { path: '/users', component: UsersView, meta: { admin: true } },
+    { path: '/settings', component: SettingsView, meta: { admin: true } },
   ],
 })
 

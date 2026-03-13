@@ -10,6 +10,7 @@ import (
 
 	"github.com/neikow/nginx-ui-macos/internal/acl"
 	"github.com/neikow/nginx-ui-macos/internal/auth"
+	"github.com/neikow/nginx-ui-macos/internal/config"
 	"github.com/neikow/nginx-ui-macos/internal/nginx"
 	"github.com/neikow/nginx-ui-macos/internal/server"
 	"github.com/neikow/nginx-ui-macos/internal/ssl"
@@ -46,7 +47,7 @@ func setupServer(t *testing.T) (*server.Server, *store.Store, *users.Service) {
 		s,
 	)
 
-	srv := server.New(authSvc, userSvc, nginxMgr, aclSvc, sslSvc, "", "http://localhost")
+	srv := server.New(authSvc, userSvc, nginxMgr, aclSvc, sslSvc, config.DefaultConfig(dir), "", "", "http://localhost")
 	return srv, s, userSvc
 }
 

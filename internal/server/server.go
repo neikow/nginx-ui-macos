@@ -13,6 +13,7 @@ import (
 
 	"github.com/neikow/nginx-ui-macos/internal/acl"
 	"github.com/neikow/nginx-ui-macos/internal/auth"
+	"github.com/neikow/nginx-ui-macos/internal/config"
 	"github.com/neikow/nginx-ui-macos/internal/nginx"
 	"github.com/neikow/nginx-ui-macos/internal/ssl"
 	"github.com/neikow/nginx-ui-macos/internal/users"
@@ -26,6 +27,8 @@ type Server struct {
 	nginx   *nginx.Manager
 	acl     *acl.Service
 	ssl     *ssl.Service
+	cfg     *config.Config
+	cfgPath string
 	uiDir   string
 	baseURL string
 }
@@ -37,6 +40,8 @@ func New(
 	nginxMgr *nginx.Manager,
 	aclSvc *acl.Service,
 	sslSvc *ssl.Service,
+	cfg *config.Config,
+	cfgPath string,
 	uiDir string,
 	baseURL string,
 ) *Server {
@@ -46,6 +51,8 @@ func New(
 		nginx:   nginxMgr,
 		acl:     aclSvc,
 		ssl:     sslSvc,
+		cfg:     cfg,
+		cfgPath: cfgPath,
 		uiDir:   uiDir,
 		baseURL: baseURL,
 	}
@@ -118,6 +125,13 @@ func (s *Server) buildRouter() *chi.Mux {
 			r.Use(requireAdmin)
 			r.Post("/api/nginx/reload", s.nginxReload)
 			r.Post("/api/nginx/test", s.nginxTest)
+		})
+
+		// Settings (admin only)
+		r.Group(func(r chi.Router) {
+			r.Use(requireAdmin)
+			r.Get("/api/settings", s.getSettings)
+			r.Put("/api/settings", s.updateSettings)
 		})
 
 		// User management (admin only)
@@ -427,6 +441,64 @@ func requireAdmin(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// --- Settings handlers ---
+
+// settingsResponse is the public representation of editable settings.
+// Sensitive values like JWTSecret are excluded.
+type settingsResponse struct {
+	Port               int    `json:"port"`
+	NginxBin           string `json:"nginx_bin"`
+	NginxConfigDir     string `json:"nginx_config_dir"`
+	GitHubClientID     string `json:"github_client_id"`
+	GitHubClientSecret string `json:"github_client_secret"`
+	AllowedOrg         string `json:"allowed_org"`
+}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	v := s.cfg.Get()
+	jsonOK(w, settingsResponse{
+		Port:               v.Port,
+		NginxBin:           v.NginxBin,
+		NginxConfigDir:     v.NginxConfigDir,
+		GitHubClientID:     v.GitHubClientID,
+		GitHubClientSecret: v.GitHubClientSecret,
+		AllowedOrg:         v.AllowedOrg,
+	})
+}
+
+func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
+	var body settingsResponse
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		jsonError(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	s.cfg.Update(func(c *config.Values) {
+		if body.Port > 0 {
+			c.Port = body.Port
+		}
+		if body.NginxBin != "" {
+			c.NginxBin = body.NginxBin
+		}
+		if body.NginxConfigDir != "" {
+			c.NginxConfigDir = body.NginxConfigDir
+		}
+		if body.GitHubClientID != "" {
+			c.GitHubClientID = body.GitHubClientID
+		}
+		if body.GitHubClientSecret != "" {
+			c.GitHubClientSecret = body.GitHubClientSecret
+		}
+		c.AllowedOrg = body.AllowedOrg // allow clearing
+	})
+	if s.cfgPath != "" {
+		if err := s.cfg.Save(s.cfgPath); err != nil {
+			jsonError(w, "saved in memory but could not persist: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	s.getSettings(w, r)
 }
 
 // --- Helpers ---

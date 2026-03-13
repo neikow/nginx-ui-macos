@@ -99,8 +99,8 @@ func bootstrap() (*app, error) {
 	}
 
 	// Auto-generate JWT secret on first run.
-	if cfg.JWTSecret == "" {
-		cfg.Update(func(c *config.Config) {
+	if cfg.Get().JWTSecret == "" {
+		cfg.Update(func(c *config.Values) {
 			c.JWTSecret = randomHex(32)
 		})
 		if err := cfg.Save(cfgPath); err != nil {
@@ -143,7 +143,7 @@ func bootstrap() (*app, error) {
 	)
 
 	uiDir := uiDistDir()
-	srv := server.New(authSvc, userSvc, nginxMgr, aclSvc, sslSvc, uiDir, baseURL)
+	srv := server.New(authSvc, userSvc, nginxMgr, aclSvc, sslSvc, cfg, cfgPath, uiDir, baseURL)
 
 	return &app{
 		cfg:      cfg,

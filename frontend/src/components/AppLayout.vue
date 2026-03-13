@@ -7,6 +7,7 @@ import {
   ShieldCheckIcon,
   LockClosedIcon,
   UsersIcon,
+  Cog6ToothIcon,
   ArrowRightOnRectangleIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -19,6 +20,7 @@ const navItems = [
   { to: '/certs', label: 'SSL Certificates', icon: LockClosedIcon },
   { to: '/acl', label: 'Access Control', icon: ShieldCheckIcon },
   { to: '/users', label: 'Users', icon: UsersIcon, admin: true },
+  { to: '/settings', label: 'Settings', icon: Cog6ToothIcon, admin: true },
 ]
 </script>
 
