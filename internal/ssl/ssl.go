@@ -93,7 +93,10 @@ func (svc *Service) RequestCertificate(domain string, sans []string, challengeTy
 		return nil, err
 	}
 
-	go svc.issueCert(cert)
+	// Copy the cert so the returned pointer and the goroutine operate on
+	// separate structs, preventing a data race.
+	certCopy := *cert
+	go svc.issueCert(&certCopy)
 	return cert, nil
 }
 
